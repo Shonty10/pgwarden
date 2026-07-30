@@ -1,0 +1,45 @@
+services:
+  primary:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: pgwarden
+      POSTGRES_PASSWORD: pgwarden
+      POSTGRES_DB: pgwarden
+      REPL_USER: replicator
+      REPL_PASSWORD: replicator_pw
+    ports:
+      - "5433:5432"
+    volumes:
+      - primary_data:/var/lib/postgresql/data
+      - ./postgres/primary/init-replication.sh:/docker-entrypoint-initdb.d/init-replication.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pgwarden"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+  replica:
+    image: postgres:16
+    environment:
+      PRIMARY_HOST: primary
+      REPL_USER: replicator
+      REPL_PASSWORD: replicator_pw
+      PGDATA: /var/lib/postgresql/data
+    entrypoint: ["/docker-entrypoint-replica.sh"]
+    ports:
+      - "5434:5432"
+    volumes:
+      - replica_data:/var/lib/postgresql/data
+      - ./postgres/replica/docker-entrypoint-replica.sh:/docker-entrypoint-replica.sh:ro
+    depends_on:
+      primary:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pgwarden"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  primary_data:
+  replica_data:
