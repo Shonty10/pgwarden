@@ -42,6 +42,7 @@ type Checker struct {
 	healthy             atomic.Bool
 	consecutiveFailures int
 	events              chan Event
+	lastLatencyNanos    atomic.Int64
 }
 
 func New(pinger Pinger, interval, timeout time.Duration, failureThreshold int) *Checker {
@@ -68,6 +69,12 @@ func (c *Checker) Events() <-chan Event {
 	return c.events
 }
 
+// LastLatency reports how long the most recent ping took, regardless of
+// whether it succeeded. Safe to call from any goroutine.
+func (c *Checker) LastLatency() time.Duration {
+	return time.Duration(c.lastLatencyNanos.Load())
+}
+
 // Run blocks, probing on every tick until ctx is cancelled.
 func (c *Checker) Run(ctx context.Context) {
 	ticker := time.NewTicker(c.interval)
@@ -87,7 +94,11 @@ func (c *Checker) check(ctx context.Context) {
 	ctx, cancel := context.WithTimeout(ctx, c.timeout)
 	defer cancel()
 
-	if err := c.pinger.Ping(ctx); err != nil {
+	start := time.Now()
+	err := c.pinger.Ping(ctx)
+	c.lastLatencyNanos.Store(int64(time.Since(start)))
+
+	if err != nil {
 		c.consecutiveFailures++
 		if c.consecutiveFailures >= c.failureThreshold && c.healthy.Load() {
 			c.healthy.Store(false)

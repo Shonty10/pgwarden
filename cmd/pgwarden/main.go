@@ -3,13 +3,18 @@ package main
 import (
 	"context"
 	"log"
+	"net/http"
 	"os/signal"
 	"syscall"
 
 	"github.com/Shonty10/pgwarden/internal/config"
 	"github.com/Shonty10/pgwarden/internal/failover"
 	"github.com/Shonty10/pgwarden/internal/health"
+	"github.com/Shonty10/pgwarden/internal/metrics"
 	"github.com/Shonty10/pgwarden/internal/proxy"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/promhttp"
 )
 
 func main() {
@@ -43,6 +48,14 @@ func main() {
 	}
 	defer promoter.Close()
 
+	lagPool, err := pgxpool.New(ctx, cfg.ReplicaDSNs[0])
+	if err != nil {
+		log.Fatalf("connect to replica for lag polling: %v", err)
+	}
+	defer lagPool.Close()
+	lagPoller := metrics.NewReplicaLagPoller(lagPool, cfg.HealthInterval)
+	go lagPoller.Run(ctx)
+
 	p := proxy.New(cfg.ListenAddr, primaryAddr,
 		proxy.WithConnectGrace(cfg.PromoteTimeout),
 		proxy.WithDialTimeout(cfg.ProxyDialTimeout),
@@ -53,6 +66,19 @@ func main() {
 
 	manager := failover.New(promoter, p, replicaAddr, cfg.PromotePollInterval, cfg.PromoteTimeout)
 	checker := health.New(pinger, cfg.HealthInterval, cfg.HealthTimeout, cfg.FailureThreshold)
+
+	collector := metrics.NewCollector(p, manager, checker, lagPoller)
+	registry := prometheus.NewRegistry()
+	registry.MustRegister(collector)
+
+	go func() {
+		mux := http.NewServeMux()
+		mux.Handle("/metrics", promhttp.HandlerFor(registry, promhttp.HandlerOpts{}))
+		log.Printf("pgwarden: metrics on %s/metrics", cfg.MetricsAddr)
+		if err := http.ListenAndServe(cfg.MetricsAddr, mux); err != nil {
+			log.Printf("metrics server: %v", err)
+		}
+	}()
 
 	go func() {
 		for ev := range checker.Events() {
