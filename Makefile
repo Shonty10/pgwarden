@@ -1,4 +1,4 @@
-.PHONY: build run test up down logs
+.PHONY: build run test up down logs chaos
 
 build:
 	go build -o bin/pgwarden ./cmd/pgwarden
@@ -17,3 +17,6 @@ down:
 
 logs:
 	docker compose -f deploy/docker-compose.yml logs -f
+
+chaos:
+	go run ./test/chaos
