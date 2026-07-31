@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -44,6 +45,20 @@ func Load() (Config, error) {
 	}
 
 	return cfg, nil
+}
+
+// AddrFromDSN extracts the host:port the proxy should dial from a
+// postgres:// DSN. The proxy forwards raw bytes and never authenticates
+// itself, so it only needs the address, not the credentials.
+func AddrFromDSN(dsn string) (string, error) {
+	u, err := url.Parse(dsn)
+	if err != nil {
+		return "", fmt.Errorf("parse dsn: %w", err)
+	}
+	if u.Host == "" {
+		return "", fmt.Errorf("dsn %q has no host", dsn)
+	}
+	return u.Host, nil
 }
 
 func getEnv(key, fallback string) string {
