@@ -43,7 +43,10 @@ func main() {
 	}
 	defer promoter.Close()
 
-	p := proxy.New(cfg.ListenAddr, primaryAddr)
+	p := proxy.New(cfg.ListenAddr, primaryAddr,
+		proxy.WithConnectGrace(cfg.PromoteTimeout),
+		proxy.WithDialTimeout(cfg.ProxyDialTimeout),
+	)
 	if err := p.Listen(); err != nil {
 		log.Fatalf("proxy listen on %s: %v", cfg.ListenAddr, err)
 	}

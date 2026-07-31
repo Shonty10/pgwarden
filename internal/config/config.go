@@ -20,6 +20,8 @@ type Config struct {
 
 	PromotePollInterval time.Duration
 	PromoteTimeout      time.Duration
+
+	ProxyDialTimeout time.Duration
 }
 
 func Load() (Config, error) {
@@ -33,6 +35,8 @@ func Load() (Config, error) {
 
 		PromotePollInterval: getDuration("PGWARDEN_PROMOTE_POLL_INTERVAL", 200*time.Millisecond),
 		PromoteTimeout:      getDuration("PGWARDEN_PROMOTE_TIMEOUT", 15*time.Second),
+
+		ProxyDialTimeout: getDuration("PGWARDEN_PROXY_DIAL_TIMEOUT", 750*time.Millisecond),
 	}
 
 	if cfg.PrimaryDSN == "" {
