@@ -1,5 +1,7 @@
 # PGWarden
 
+[![CI](https://github.com/Shonty10/pgwarden/actions/workflows/ci.yml/badge.svg)](https://github.com/Shonty10/pgwarden/actions/workflows/ci.yml)
+
 A self-healing PostgreSQL high-availability proxy written in Go. It sits
 between clients and a primary/replica Postgres pair, continuously health
 checks the primary, and on failure automatically promotes the replica and
@@ -137,6 +139,23 @@ export PGWARDEN_REPLICA_DSNS="postgres://pgwarden:pgwarden@localhost:5434/pgward
 make run
 ```
 
+### Running pgwarden itself in Docker
+
+```bash
+docker build -t pgwarden .
+
+# on the same docker-compose network as the cluster, using its service DNS names:
+docker run -d --network deploy_default -p 6432:6432 -p 9090:9090 \
+  -e PGWARDEN_PRIMARY_DSN="postgres://pgwarden:pgwarden@primary:5432/pgwarden" \
+  -e PGWARDEN_REPLICA_DSNS="postgres://pgwarden:pgwarden@replica:5432/pgwarden" \
+  pgwarden
+```
+
+Multi-stage build onto `distroless/static` — no shell, no package manager,
+just the binary. Verified by running the built image against the
+docker-compose cluster and confirming `/metrics` and real Postgres traffic
+both work through it.
+
 ## Chaos testing
 
 `test/chaos` (`make chaos`) is a standalone Go program — not a mocked
@@ -176,6 +195,8 @@ internal/failover/   promotion + rerouting on primary failure
 internal/metrics/    Prometheus collector
 deploy/              docker-compose cluster (primary + streaming replica)
 test/chaos/          chaos-testing harness (make chaos)
+Dockerfile           multi-stage build for pgwarden itself
+.github/workflows/   CI: build, vet, gofmt check, race-detector tests, docker build, chaos harness
 ```
 
 ## License
