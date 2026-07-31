@@ -17,6 +17,9 @@ type Config struct {
 	HealthInterval   time.Duration
 	HealthTimeout    time.Duration
 	FailureThreshold int
+
+	PromotePollInterval time.Duration
+	PromoteTimeout      time.Duration
 }
 
 func Load() (Config, error) {
@@ -27,6 +30,9 @@ func Load() (Config, error) {
 		HealthInterval:   getDuration("PGWARDEN_HEALTH_INTERVAL", time.Second),
 		HealthTimeout:    getDuration("PGWARDEN_HEALTH_TIMEOUT", 500*time.Millisecond),
 		FailureThreshold: getInt("PGWARDEN_FAILURE_THRESHOLD", 3),
+
+		PromotePollInterval: getDuration("PGWARDEN_PROMOTE_POLL_INTERVAL", 200*time.Millisecond),
+		PromoteTimeout:      getDuration("PGWARDEN_PROMOTE_TIMEOUT", 15*time.Second),
 	}
 
 	if cfg.PrimaryDSN == "" {
